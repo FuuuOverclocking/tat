@@ -1,0 +1,14 @@
+{
+    "name": "tat-app2",
+    "private": true,
+    "version": "2.0.0",
+    "description": "热力学时间箭头演示 v2 — TypeScript 重写, 简化 UI/UX",
+    "type": "module",
+    "scripts": {
+        "build": "tsc",
+        "watch": "tsc --watch"
+    },
+    "devDependencies": {
+        "typescript": "^5.6.0"
+    }
+}

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>热力学时间箭头 — 硬球碰撞演示 v2</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            display: flex;
+            background: #0e0f14;
+            color: #d8dce4;
+            font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        #stage {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+        }
+
+        #view {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        #view:active {
+            cursor: grabbing;
+        }
+
+        #chartWrap {
+            position: absolute;
+            left: 12px;
+            bottom: 34px;
+            width: min(46%, 460px);
+            height: 130px;
+            background: rgba(10, 12, 18, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            backdrop-filter: blur(4px);
+            padding: 4px;
+        }
+
+        #chart {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #stats {
+            position: absolute;
+            left: 12px;
+            bottom: 8px;
+            font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace;
+            color: rgba(220, 228, 240, 0.75);
+            white-space: nowrap;
+        }
+
+        #narrative {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 72%;
+            background: rgba(10, 12, 18, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            padding: 7px 14px;
+            text-align: center;
+            color: #c8d4e8;
+            pointer-events: none;
+        }
+
+        #panel {
+            width: 250px;
+            flex-shrink: 0;
+            background: #14161d;
+            border-left: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 14px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        #panel h1 {
+            font-size: 15px;
+            color: #fff;
+        }
+
+        #panel h1 small {
+            display: block;
+            font-size: 11px;
+            font-weight: normal;
+            color: #8a93a5;
+            margin-top: 2px;
+        }
+
+        .group {
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .group>.title {
+            font-size: 11px;
+            color: #8a93a5;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .row label {
+            flex: 1;
+            color: #aab3c4;
+        }
+
+        button {
+            background: #262b38;
+            color: #d8dce4;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+            font: inherit;
+            transition: background .15s, opacity .15s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #323949;
+        }
+
+        button:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        button.primary {
+            background: #2b4a8f;
+            border-color: #3f66bd;
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: #345aad;
+        }
+
+        button.accent {
+            background: linear-gradient(135deg, #8f2b52, #b03a3a);
+            border-color: #d0556f;
+            font-weight: 600;
+        }
+
+        button.accent:hover:not(:disabled) {
+            filter: brightness(1.15);
+        }
+
+        select,
+        input[type=number] {
+            background: #1c202b;
+            color: #d8dce4;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            padding: 4px 6px;
+            font: inherit;
+            width: 100px;
+        }
+
+        input[type=range] {
+            flex: 1;
+            accent-color: #4fd1c5;
+        }
+
+        input[type=checkbox] {
+            accent-color: #4fd1c5;
+        }
+
+        .hint {
+            font-size: 11px;
+            color: #6d7688;
+        }
+
+        .full {
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="stage">
+        <canvas id="view"></canvas>
+        <div id="narrative">加载中…</div>
+        <div id="chartWrap"><canvas id="chart"></canvas></div>
+        <div id="stats"></div>
+    </div>
+
+    <div id="panel">
+        <h1>热力学时间箭头<small>二维理想硬球弹性碰撞 · 事件驱动模拟</small></h1>
+
+        <div class="group">
+            <div class="title">播放控制</div>
+            <div class="row">
+                <button id="btnPlay" class="primary" style="flex:1">⏸ 暂停</button>
+                <button id="btnStep">单步</button>
+            </div>
+            <div class="row">
+                <label>速度</label>
+                <input type="range" id="speed" min="0.25" max="4" step="0.05" value="1">
+                <span id="speedVal" style="width:42px;text-align:right">1.00×</span>
+            </div>
+            <div class="hint">空格 = 暂停/播放 · 滚轮缩放 · 拖拽平移</div>
+        </div>
+
+        <div class="group">
+            <div class="title">反演</div>
+            <button id="btnRewind" class="accent full">⏪ 时间反演</button>
+            <div class="hint">沿记录逐帧倒退, 熵镜像下降, <b>精确</b>退回初始低熵态 —— 微观可逆。(快捷键 R)</div>
+            <button id="btnPerturb" class="full">🌀 微扰反演</button>
+            <div class="hint">速度全部取反后<b>真实模拟</b>: 浮点舍入误差 (~10⁻¹⁶) 即微扰, 被混沌指数放大, 系统无法退回 —— 宏观不可逆。一次性实验: 轨迹被扰动后不可再反演,
+                「重置」开始新一轮。</div>
+        </div>
+
+        <div class="group">
+            <div class="title">初始条件</div>
+            <div class="row"><label>粒子数</label>
+                <select id="selN">
+                    <option value="100">100</option>
+                    <option value="500" selected>500</option>
+                    <option value="1000">1000</option>
+                    <option value="2000">2000</option>
+                </select>
+            </div>
+            <div class="row"><label>初始构型</label>
+                <select id="selConfig">
+                    <option value="corner" selected>角落方块</option>
+                    <option value="disk">中心圆盘</option>
+                    <option value="left">左半区</option>
+                </select>
+            </div>
+            <div class="row"><label>速度分布</label>
+                <select id="selDist">
+                    <option value="uniform" selected>等速率随机方向</option>
+                    <option value="maxwell">Maxwell-Boltzmann</option>
+                </select>
+            </div>
+            <div class="row"><label>Seed</label><input type="number" id="seed" value="0"></div>
+            <div class="row">
+                <button id="btnRandom" class="primary" style="flex:1">🎲 随机化</button>
+                <button id="btnReset">重置</button>
+            </div>
+        </div>
+
+        <div class="group">
+            <div class="title">视图</div>
+            <div class="row"><label for="tglChart">熵曲线</label><input type="checkbox" id="tglChart" checked></div>
+            <div class="row"><label for="tglHeatmap">密度热力图</label><input type="checkbox" id="tglHeatmap"></div>
+            <div class="row"><label for="tglVectors">速度矢量 (放大自动开)</label><input type="checkbox" id="tglVectors"></div>
+            <button id="btnCamReset" class="full">复位视角</button>
+        </div>
+
+        <div class="group">
+            <div class="title">原理</div>
+            <div class="hint">
+                微观上每次碰撞都服从时间反演对称的牛顿力学——倒放一段碰撞录像毫无破绽。
+                但把 N 个粒子放进角落, 它们几乎必然向"更多可能微观态"的方向演化: 粗粒化熵 S=-Σp·ln p 上升, 这就是时间箭头。
+                「时间反演」按记录精确回退, 印证微观可逆 (Loschmidt 佯谬);
+                「微扰反演」真实反向模拟, 连浮点舍入这样小的误差都会被混沌指数放大, 使回退失败——不可逆性由此从可逆定律中涌现。
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+</body>
+
+</html>
